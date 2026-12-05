@@ -1,179 +1,121 @@
-# CheckFacil - Sistema de Gestão de Eventos
+# Check Fácil
 
-Bem-vindo ao repositório do CheckFacil! Esta é uma Aplicação Web Progressiva (PWA) completa, projetada para otimizar o gerenciamento de festas e eventos, com foco em um processo de check-in e check-out de convidados ágil e seguro.
+PWA de gestão de festas e eventos com check-in e check-out de convidados. O organizador monta a festa e a lista de convidados, a equipe confirma a entrada e a saída na portaria, e os avisos saem por WhatsApp e notificação push.
 
-## Visão Geral da Estrutura
+Desenvolvido pela [Forja Corp](https://github.com/ForjaCorp) para um espaço de festas infantis.
 
-Este projeto é um monorepo gerenciado com **Yarn Workspaces**, composto pelos seguintes pacotes:
+## O que o sistema faz
 
-* **`/client`**: Contém o frontend da aplicação (PWA), responsável pela interface do usuário para o Staff do evento e para os Clientes (organizadores da festa).
-* **`/server`**: Contém a API backend, responsável pela lógica de negócios, autenticação, comunicação com o banco de dados e integrações externas.
-* **`/infra`**: Contém a configuração de infraestrutura como código (IaC), incluindo o `Dockerfile` e arquivos `docker-compose` para deploy.
+- **Festas**: o espaço cria a festa, o organizador completa os dados (convidados, fornecedores, playlist) por um link enviado por WhatsApp.
+- **Check-in e check-out**: a equipe registra a chegada e a saída de cada convidado, e o responsável recebe a confirmação.
+- **Convite e confirmação**: o convidado confirma presença, de adulto ou de criança, por um fluxo público, sem criar conta.
+- **Perfil familiar**: a família cadastra os filhos uma vez e reaproveita os dados nas próximas festas. A recuperação é protegida por código de uso único (OTP) enviado por WhatsApp. O fluxo está descrito em [docs/FLUXO_PERFIL_FAMILIAR_CONVIDADOS.md](docs/FLUXO_PERFIL_FAMILIAR_CONVIDADOS.md).
+- **Eventos do espaço**: eventos abertos e temáticos, com divulgação e link de compra. Planejamento em [docs/planejamento-eventos-espaco-notificacoes.md](docs/planejamento-eventos-espaco-notificacoes.md).
+- **Notificações**: Web Push no aparelho e mensagens de WhatsApp pela Evolution API, com lembretes agendados (`node-cron`).
+- **Exportação**: listas de convidados em planilha (`exceljs`).
+- **Painel da equipe**: gestão de administradores, eventos e playlists.
 
-## ✨ Tecnologias e Padrões Principais
+## Stack
 
 | Área | Tecnologia |
 | :--- | :--- |
-| **Monorepo** | [Yarn 4.x](https://yarnpkg.com/) (Workspaces), [Turborepo](https://turbo.build/repo), [TypeScript](https://www.typescriptlang.org/), [ESLint](https://eslint.org/), [Prettier](https://prettier.io/) |
-| **Qualidade de Código** | [Husky](https://typicode.github.io/husky/) + [Lint-Staged](https://github.com/okonet/lint-staged) para hooks de pre-commit automatizados. |
-| **Frontend** | [React](https://react.dev/) (Vite), [TypeScript](https://www.typescriptlang.org/), [Tailwind CSS](https://tailwindcss.com/), [shadcn/ui](https://ui.shadcn.com/), [TanStack Query](https://tanstack.com/query/latest) (Server State), [Zod](https://zod.dev/), [React Hook Form](https://react-hook-form.com/) |
-| **Backend** | [Node.js](https://nodejs.org/), [Express.js](https://expressjs.com/), [Sequelize](https://sequelize.org/) (ORM), [MySQL](https://www.mysql.com/), [JWT](https://jwt.io/) |
-| **DevOps** | [Docker](https://www.docker.com/), [Coolify](https://coolify.io/) (deploy via `infra/docker-compose.yml`) |
+| Monorepo | Yarn 4 (workspaces), Turborepo, TypeScript, ESLint, Prettier, Husky + lint-staged |
+| Frontend (`client/`) | React 19, Vite 6, Tailwind CSS 4, shadcn/ui (Radix), TanStack Query, React Hook Form + Zod, React Router 7, PWA (`vite-plugin-pwa`) |
+| Backend (`server/`) | Node.js, Express 5, Sequelize 6, MySQL, JWT, `web-push` |
+| Mensageria | [Evolution API](https://github.com/EvolutionAPI/evolution-api) (WhatsApp), serviço em `server/src/services/whatsappService.js` |
+| Infra (`infra/`) | Docker, Docker Compose, deploy pelo [Coolify](https://coolify.io/) |
 
-## ⚙️ Configuração do Ambiente Local
+A documentação do frontend (componentes, rotas, hooks e convenções) está em [docs/FRONTEND.md](docs/FRONTEND.md).
 
-### Pré-requisitos
+## Estrutura
 
-* Node.js `v22.x` ou superior
-* Yarn `v4.x` ou superior
-* Docker e Docker Compose (para testes locais e deploy)
+```text
+client/   PWA (interface da equipe, do organizador e do convidado)
+server/   API REST, modelos Sequelize, jobs agendados e serviços
+infra/    Dockerfile, docker-compose e init.sql com o schema de referência
+docs/     planejamento, fluxos e documentação do frontend
+```
 
-### Passos de Instalação
+## Como rodar
 
-1. **Clone o repositório:**
+Requisitos: Node.js 22 ou superior, Yarn 4, MySQL (ou Docker) e, para o envio de mensagens, uma instância da Evolution API.
 
-    ```bash
-    git clone https://github.com/ForjaCorp/checkFacil.git
-    cd checkFacil
-    ```
+```bash
+git clone https://github.com/ForjaCorp/checkFacil.git
+cd checkFacil
+yarn install
+```
 
-2. **Instale as dependências:**
-    Este comando usará o Yarn Workspaces para instalar as dependências da raiz e de todos os pacotes (`client`, `server`).
+Crie o banco antes de subir (o `sync` cria as tabelas, não o schema):
 
-    ```bash
-    yarn install
-    ```
+```sql
+CREATE DATABASE checkfacil_db;
+```
 
-3. **Configure as Variáveis de Ambiente:**
-    Crie um arquivo `.env` na raiz do projeto para o teste local com Docker e um em `/server/.env` para o desenvolvimento do backend.
+Crie `server/.env`:
 
-    * **Raiz do Projeto (`/.env`) - Para `docker compose local`:**
+```env
+PORT=3001
+DB_HOST=localhost
+DB_PORT=3306
+DB_USER=usuario
+DB_PASSWORD=senha
+DB_NAME=checkfacil_db
+JWT_SECRET=troque_por_um_segredo_longo
 
-        ```env
-        # Banco de Dados (exemplo)
-        DB_HOST=mysql_db
-        DB_USER=user
-        DB_PASSWORD=password
-        DB_NAME=checkfacil_db
-        DB_PORT=3306
+# Opcionais: sem elas o sistema roda, mas não envia WhatsApp
+EVOLUTION_API_URL=https://sua-evolution-api
+EVOLUTION_API_KEY=sua_chave
+EVOLUTION_INSTANCE_NAME=nome_da_instancia
 
-        # JWT (essencial)
-        JWT_SECRET=seu_segredo_super_secreto_aqui_para_docker
+# Base dos links enviados por WhatsApp
+FRONT_URL=http://localhost:5173
+```
 
-        # Porta do Servidor (essencial)
-        PORT=3001
-        ```
+Para o Web Push, defina também `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` e, opcionalmente, `VAPID_SUBJECT`. Sem as duas primeiras, o push fica desligado.
 
-    * **Backend (`/server/.env`) - Para `yarn dev`:**
-        *Use as mesmas variáveis acima, ajustando os dados do banco de dados se necessário para o seu ambiente local.*
-        *Variáveis adicionais do servidor:*
+Crie `client/.env.development` com os e-mails que liberam as opções de administrador na interface. Repita os mesmos valores em `client/.env.production` para o build.
 
-        ```env
-        # Evolution API (mensagens de WhatsApp)
-        EVOLUTION_API_URL=https://evo4.4growthbr.space
-        EVOLUTION_API_KEY=sua_apikey_aqui
-        EVOLUTION_INSTANCE_NAME=Espaco
+```env
+VITE_ADM_EMAIL_1=admin1@exemplo.com
+VITE_ADM_EMAIL_2=admin2@exemplo.com
+```
 
-        # URL do frontend (usada nos links enviados via WhatsApp)
-        FRONT_URL=https://espacocriar.4growthbr.space
-        ```
+Suba tudo em modo de desenvolvimento, a partir da raiz:
 
-    * **Frontend (`/client/.env.development`) - Para `yarn dev`:**
-        *Emails que liberam as opções de administrador na UI em modo dev. Os mesmos valores devem existir em `/client/.env.production` para o build de produção.*
+```bash
+yarn dev
+```
 
-        ```env
-        VITE_ADM_EMAIL_1=barradeespacoe@gmail.com
-        VITE_ADM_EMAIL_2=adm2.espacocriaraju@gmail.com
-        ```
+## Scripts
 
-        > **Atenção:** o Vite carrega `.env.development` em modo dev e `.env.production` no build (`vite build`). Se trocar um email, atualize os dois arquivos.
+Execute sempre a partir da raiz.
 
-4. **Configuração do Editor (VS Code):**
-    Para garantir que o VS Code utilize a versão correta do TypeScript gerenciada pelo Yarn, rode:
+| Comando | O que faz |
+| :--- | :--- |
+| `yarn dev` | frontend e backend com hot-reload |
+| `yarn build` | build de todos os pacotes |
+| `yarn lint` / `yarn lint:fix` | verifica / corrige o lint |
+| `yarn format` / `yarn format:check` | formata / verifica a formatação |
+| `yarn workspace @checkfacil/server sync` | cria as tabelas que faltam |
+| `yarn workspace @checkfacil/server sync --alter` | ajusta as colunas existentes aos modelos |
+| `yarn docker:build` / `docker:up` / `docker:down` | testa a imagem de produção localmente |
 
-    ```bash
-    yarn dlx @yarnpkg/sdks vscode
-    ```
+O projeto usa `sequelize.sync()`, sem migrations. O `--alter` não apaga tabelas nem dados, mas revise o diff antes de aplicá-lo em produção. O schema completo de referência está em [infra/init.sql](infra/init.sql).
 
-    Em seguida, no VS Code, use (Ctrl+Shift+P) para selecionar `TypeScript: Select TypeScript Version...` e escolha a **"Use Workspace Version"**.
+## Qualidade
 
-## 🚀 Scripts Principais
+- Hook de pre-commit (Husky + lint-staged) roda `eslint --fix` e `prettier --write` nos arquivos alterados.
+- Ainda não há testes automatizados nem pipeline de CI. O `test` do servidor é um placeholder.
 
-Todos os comandos devem ser executados a partir da **raiz do monorepo**. O **Turborepo** gerencia a execução otimizada das tarefas.
+## Deploy
 
-* **Iniciar Ambiente de Desenvolvimento (Hot-Reload):**
+A produção roda em Docker, orquestrada pelo Coolify a partir de [infra/docker-compose.yml](infra/docker-compose.yml). O `FRONT_URL` e as credenciais do banco, do JWT e da Evolution API entram como variáveis de ambiente do Coolify.
 
-    ```bash
-    yarn dev
-    ```
+## Contribuindo
 
-* **Banco de Dados (criar/atualizar tabelas):**
+Abra uma issue ou um pull request. A `main` recebe alterações por PR.
 
-    O projeto usa `sequelize.sync()` — não há migrations estilo Prisma. As tabelas podem ser criadas/atualizadas de duas formas:
+## Licença
 
-    1. **Automaticamente** ao subir o servidor (`yarn dev` ou `yarn start`) — o `server.js` roda o sync no startup.
-    2. **Via terminal (recomendado para aplicar mudanças nos models):**
-
-        ```bash
-        # cria tabelas que faltam (não mexe nas existentes)
-        yarn workspace @checkfacil/server sync
-
-        # cria + ajusta colunas existentes pra baterem com os models
-        yarn workspace @checkfacil/server sync --alter
-        ```
-
-        > **Importante:** o comando usa as credenciais do `/server/.env`. O `--alter` não dropa tabelas nem dados, mas revise o diff se as tabelas já tiverem dados em produção.
-
-    > O banco (database/schema) em si não é criado pelo sync — crie-o antes com `CREATE DATABASE espacoCriar;` se ainda não existir. Um script de referência com o schema completo está em `/infra/init.sql`.
-
-* **Construir todos os pacotes para produção:**
-
-    ```bash
-    yarn build
-    ```
-
-* **Testar a Imagem de Produção Localmente:**
-    Este fluxo permite simular o ambiente de produção na sua máquina.
-
-    1. **Construir a imagem Docker local:**
-
-        ```bash
-        yarn docker:build
-        ```
-
-    2. **Subir o container:**
-
-        ```bash
-        yarn docker:up
-        ```
-
-    3. **Derrubar o container após o teste:**
-
-        ```bash
-        yarn docker:down
-        ```
-
-## Linting e Qualidade de Código
-
-A qualidade e a formatação do código são garantidas automaticamente através de um **hook de pre-commit** gerenciado por **Husky** e **Lint-Staged**. Antes de cada `git commit`, `eslint --fix` e `prettier --write` são executados nos arquivos modificados.
-
-Para rodar as verificações manualmente em todo o projeto, use:
-
-* **Verificar Linting:**
-
-    ```bash
-    yarn lint
-    ```
-
-* **Verificar Formatação:**
-
-    ```bash
-    yarn format:check
-    ```
-
-* **Corrigir Linting e Formatação:**
-
-    ```bash
-    yarn lint:fix
-    yarn format
-    ```
+Ainda não definida. Sem uma licença, o código fica visível, mas todos os direitos continuam reservados à Forja Corp.
